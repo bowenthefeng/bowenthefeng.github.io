@@ -546,222 +546,193 @@
 
 <script>
 (function() {
-  // Shared Helper to render rich Result HTML
+  // Shared Helper to render Result HTML strictly from placemat details
   function renderResultHTML(result, resetFnName) {
-    const payReq = (result.paymentRequired || "").toLowerCase();
-    
-    let alertClass = "dt-alert-no";
-    let alertIcon = "✅";
-
-    if (payReq.startsWith("yes")) {
-      alertClass = "dt-alert-yes";
-      alertIcon = "⚠️";
-    } else if (payReq.startsWith("it")) {
-      alertClass = "dt-alert-depends";
-      alertIcon = "⏳";
-    }
-
-    let docsHtml = "";
-    if (result.documents && result.documents.length > 0) {
-      docsHtml += `<strong>Required Documents:</strong><ul>${result.documents.map(d => `<li>${d}</li>`).join("")}</ul>`;
-    }
-    if (result.forms && result.forms.length > 0) {
-      if (docsHtml) docsHtml += "<div style='margin-top:6px;'></div>";
-      docsHtml += `<strong>Provide Forms:</strong><ul>${result.forms.map(f => `<li>${f}</li>`).join("")}</ul>`;
-    }
-    if (!docsHtml) docsHtml = "<em>None required</em>";
-
     let nextStepsHtml = (result.nextSteps || []).map(s => `<li>${s}</li>`).join("");
 
-    let boHtml = result.showBusinessOffice ? `
-      <div class="dt-business-office">
-        <strong>📍 Business Office Note:</strong> Located in Room M410 (Main Hospital, between Shoppers Drug Mart & Tim Hortons). Hours: Mon–Fri 9 AM–4 PM | Phone: 416-813-7047.
-      </div>
-    ` : "";
+    let contactHtml = "";
+    if (result.contact) {
+      contactHtml = `
+        <div class="dt-section">
+          <div class="dt-section-title">📞 Contact</div>
+          <div class="dt-section-content">${result.contact}</div>
+        </div>
+      `;
+    }
 
     return `
       <div class="dt-result-grid">
         <div class="dt-badge-card">
-          <div class="dt-badge-title">Primary Payer</div>
-          <div class="dt-badge-value">${result.primaryPayer || 'N/A'}</div>
+          <div class="dt-badge-title">Payer</div>
+          <div class="dt-badge-value">${result.payer || 'N/A'}</div>
+        </div>
+        <div class="dt-badge-card">
+          <div class="dt-badge-title">Financial Class</div>
+          <div class="dt-badge-value">${result.financialClass || 'N/A'}</div>
         </div>
       </div>
 
-      <div class="dt-alert ${alertClass}">
-        <span>${alertIcon}</span>
-        <span><strong>Patient Payment Required?</strong> ${result.paymentRequired || 'No'}</span>
-      </div>
-
       <div class="dt-section">
-        <div class="dt-section-title">💡 Tip & Context</div>
-        <div class="dt-section-content">${result.tip || 'N/A'}</div>
-      </div>
-
-      <div class="dt-section">
-        <div class="dt-section-title">📄 Required Documents & Forms</div>
-        <div class="dt-section-content">${docsHtml}</div>
-      </div>
-
-      <div class="dt-section">
-        <div class="dt-section-title">📋 Staff / Patient Next Steps</div>
+        <div class="dt-section-title">📋 Next Steps</div>
         <div class="dt-section-content">
           <ul>${nextStepsHtml}</ul>
         </div>
       </div>
 
-      ${boHtml}
+      ${contactHtml}
 
       <button class="dt-restart-btn" onclick="${resetFnName}()">🔄 Start Over</button>
     `;
   }
 
   // ==========================================
-  // SHARED STANDARDIZED OUTCOME DEFINITIONS
+  // PLACEMAT OUTCOME DEFINITIONS
   // ==========================================
   const SHARED_RESULTS = {
-    ohcn_valid: {
-      primaryPayer: "OHCN",
-      paymentRequired: "It Depends",
-      tip: "Ontario residents are entitled to public health coverage under OHIP if they meet provincial residency requirements. However, simply holding a physical card does not guarantee active coverage (e.g., the card may be expired, cancelled, or flagged for administrative reasons). Selecting OHCN as the initial payer is a temporary step. The true payer and financial responsibility are only determined after validating the card in Epic. A valid response code confirms OHIP as the payer. An invalid response code means OHIP will not cover the visit, requiring staff to update the payer to SK IPP SELF-PAY CAD and direct the family to the Business Office for payment.",
-      documents: ["Ontario Health Card"],
-      forms: [],
+    ohic_valid: {
+      payer: "SK OHIP - Ontario Health Insurance Plan",
+      financialClass: "SK OHIP - Ontario Health Insurance Plan",
       nextSteps: [
-        "Validate the Ontario Health Card in Epic and check response code.",
-        "If response code is valid (50-55), payment is not required.",
-        "If response code is invalid, change payer to <strong>SK IPP SELF-PAY CAD</strong>, and payment is required. Send family to Business Office for payment. Additional charges may be billed later.",
-        "The patient/family will be refunded if OHIP coverage is renewed retroactively. Patient/family should contact Business Office with proof of retroactive coverage in order to initiate a refund."
-      ],
-      showBusinessOffice: true
+        "None"
+      ]
     },
-    ohcn_forgotten: {
-      primaryPayer: "SK FORGOTTEN/INVALID OHIP/IFHP CVG",
-      paymentRequired: "It Depends",
-      tip: "Patients who are Ontario residents may have active OHIP coverage even if they do not have their physical card at the time of registration. Staff should check prior visits in Epic to locate and verify previously billed OHIP information. However, because active status cannot be immediately confirmed at the desk without validating the card, coverage remains unconfirmed until verified. Giving the family the SK Forgotten Letter establishes a 5-business-day grace period for validation while protecting the hospital from unbilled care if coverage turns out to be inactive.",
-      documents: [],
-      forms: ["SK Forgotten Letter"],
+    ohic_newborn: {
+      payer: "SK OHIP - Ontario Health Insurance Plan",
+      financialClass: "SK OHIP - Ontario Health Insurance Plan",
       nextSteps: [
-        "Review prior visits in Epic to verify active OHIP coverage.",
-        "Validate the Ontario Health Card in Epic and check response code.",
-        "If response code is valid (50-55), payment is not required. Provide patient/family with SK Forgotten letter. Family has 5 business days to contact the phone number/email listed on the letter to provide valid OHIP details.",
-        "If response code is invalid, or there is no prior visit, change payer to <strong>SK IPP SELF-PAY CAD</strong>, and payment is required. Send family to Business Office for payment. Additional charges may be billed later.",
+        "<strong>Guide #1 Newborn OHIP:</strong>",
+        "1. Provide Epic Coversheet",
+        "2. Ask the family to update OHIP at Service Ontario"
+      ]
+    },
+    ohic_invalid: {
+      payer: "SK OHIP - Ontario Health Insurance Plan",
+      financialClass: "SK OHIP - Ontario Health Insurance Plan",
+      nextSteps: [
+        "<strong>Guide #2 Invalid OHIP:</strong>",
+        "1. Provide Epic Coversheet",
+        "2. Provide Financial Responsibility Letter",
+        "3. Ask the family to update OHIP at Service Ontario",
+        "4. Ask family to contact AR with updated OHIP"
       ],
-      showBusinessOffice: true
+      contact: "<strong>Accounts Receivable (OHIP, IFHP):</strong> Sheree deVeyra, x415703, sheree.deveyra@sickkids.ca"
+    },
+    ohic_ipp_selfpay: {
+      payer: "SK International (IPP) Self-Pay CAD",
+      financialClass: "SK International (IPP) Self-Pay CAD",
+      nextSteps: [
+        "<strong>Guide #9 IPP Self-Pay:</strong>",
+        "1. Provide Epic Coversheet",
+        "2. Provide Governing Law & Jurisdiction Form",
+        "3. Provide Financial Responsibility Letter",
+        "4. Direct the family to Business Office for payment",
+        "5. Notify IPP with patient name, MRN"
+      ],
+      contact: "<strong>International (IPP, UHIP):</strong> Kenneth Matanaj, x408917, international.patientprogram@sickkids.ca"
+    },
+    ohic_forgot_valid: {
+      payer: "SK OHIP - Ontario Health Insurance Plan",
+      financialClass: "SK OHIP - Ontario Health Insurance Plan",
+      nextSteps: [
+        "<strong>Guide #3 Forgot OHIP:</strong>",
+        "1. Provide SK Forgotten Letter",
+        "2. Follow Guide #1 or Guide #2 if applicable"
+      ]
+    },
+    ohic_forgot_newborn: {
+      payer: "SK OHIP - Ontario Health Insurance Plan",
+      financialClass: "SK OHIP - Ontario Health Insurance Plan",
+      nextSteps: [
+        "<strong>Guide #3 Forgot OHIP:</strong>",
+        "1. Provide SK Forgotten Letter",
+        "2. <strong>Guide #1 Newborn OHIP:</strong> Provide Epic Coversheet and ask the family to update OHIP at Service Ontario"
+      ]
+    },
+    ohic_forgot_invalid: {
+      payer: "SK OHIP - Ontario Health Insurance Plan",
+      financialClass: "SK OHIP - Ontario Health Insurance Plan",
+      nextSteps: [
+        "<strong>Guide #3 Forgot OHIP:</strong>",
+        "1. Provide SK Forgotten Letter",
+        "2. <strong>Guide #2 Invalid OHIP:</strong> Provide Epic Coversheet, provide Financial Responsibility Letter, ask the family to update OHIP at Service Ontario, and ask family to contact AR with updated OHIP"
+      ],
+      contact: "<strong>Accounts Receivable (OHIP, IFHP):</strong> Sheree deVeyra, x415703, sheree.deveyra@sickkids.ca"
     },
     ifhp: {
-      primaryPayer: "REFUGEE HEALTH PLAN",
-      paymentRequired: "No",
-      tip: "IFHP provides limited, temporary health coverage to refugees and asylum claimants not yet eligible for provincial health insurance. Parent coverage does NOT automatically extend to the child; every individual (including newborns and minor children) must have their own eligibility document.",
-      documents: [
-        "Refugee Protection Claimant Document (RPCD)",
-        "Acknowledgement of Claim and Notice to Return for Interview Letter (AoC)",
-        "Refugee Protection Identity Document (RPID)",
-        "Interim Federal Health Certificate (IFHC)"
-      ],
-      forms: [],
+      payer: "SK IFHP - Interim Federal Health Program",
+      financialClass: "SK IFHP - Interim Federal Health Program",
       nextSteps: [
-        "Review eligible document and input details into Epic.",
-        "Enter UCI number as Member ID and verify coverage dates."
+        "<strong>Guide #4 IFHP:</strong>",
+        "1. Enter Unique Client Identifier (UCI) as Member ID into Epic",
+        "2. Get proof of coverage (certificate with UCI)",
+        "3. Send the copy to Health Records"
       ],
-      showBusinessOffice: false
+      contact: "<strong>Accounts Receivable (OHIP, IFHP):</strong> Sheree deVeyra, x415703, sheree.deveyra@sickkids.ca"
     },
     uhip: {
-      primaryPayer: "UNIVERSITY HEALTH PLAN",
-      paymentRequired: "No",
-      tip: "UHIP is a basic, mandatory primary healthcare plan for international non-resident students in Ontario. Parent coverage does NOT automatically extend to the child; the parent must apply and pay an additional premium to add the child.",
-      documents: ["UHIP / Cowan card (primary)"],
-      forms: ["Governing Law & Jurisdiction form"],
+      payer: "SK UHIP - University Health Insurance Plan",
+      financialClass: "SK UHIP - University Health Insurance Plan",
       nextSteps: [
-        "Review eligible documents and input details into Epic.",
-        "Provide patient with Governing Law & Jurisdiction form."
+        "<strong>Guide #5 UHIP:</strong>",
+        "1. Enter Member ID into Epic",
+        "2. Provide Governing Law & Jurisdiction Form"
       ],
-      showBusinessOffice: false
+      contact: "<strong>International (IPP, UHIP):</strong> Kenneth Matanaj, x408917, international.patientprogram@sickkids.ca"
     },
-    ontario_private: {
-      primaryPayer: "SK IPP INSURANCE CAD",
-      paymentRequired: "No (Check billing indicator)",
-      tip: "A parent's status (citizenship/PR) does not automatically qualify their child for public health coverage. Having a Canadian work permit does not automatically enroll an individual or child in public health coverage.",
-      documents: ["Proof of insurance (e.g., benefit card)"],
-      forms: ["Epic coversheet"],
+    oop: {
+      payer: "Home Province/Territory (e.g., SK AB - Alberta, SK BC - British Columbia)",
+      financialClass: "SK Out-of-Province (OOP)",
       nextSteps: [
-        "Print Epic coversheet from Epic and provide to patient family.",
-        "Check billing indicator in Epic to see if the family is required to pay. If required, direct family to the Business Office with coversheet to make payment.",
-        "Contact the International Patient Portfolio (IPP) with patient name and MRN."
-      ],
-      showBusinessOffice: true
-    },
-    visitor: {
-      primaryPayer: "SK IPP SELF-PAY CAD",
-      paymentRequired: "Yes",
-      tip: "Having a visitor visa in Canada does not automatically provide public health insurance. All visitors must pay for hospital care through private insurance or out of pocket.",
-      documents: [],
-      forms: ["Epic coversheet", "Financial Responsibility Letter"],
-      nextSteps: [
-        "Contact the International Patient Portfolio (IPP) with patient name and MRN.",
-        "Send family to Business Office for payment. Additional charges may be billed later."
-      ],
-      showBusinessOffice: true
+        "<strong>Guide #6 OOP:</strong>",
+        "1. Enter the health card number into Epic",
+        "2. Enter expiry date into Epic (excluding AB, MB, BC)"
+      ]
     },
     ontario_uninsured: {
-      primaryPayer: "SK ONTARIO UNINSURED SELF-PAY",
-      paymentRequired: "Yes",
-      tip: "Children of Canadian citizens and permanent residents are eligible for provincial health coverage, but enrollment is not automatic. Parents/guardians must apply for the child's health card in order to have valid coverage.",
-      documents: ["Proof of Canadian citizenship or permanent residency (passport, citizenship certificate, PR card, e-COPR) from both parents"],
-      forms: ["Epic coversheet"],
+      payer: "SK Ontario Resident Self-Pay (no OHIP/IFHP/UHIP)",
+      financialClass: "SK Ontario Resident without OHIP/IFHP/UHIP",
       nextSteps: [
-        "Confirm whether both parents are Canadian citizens or permanent residents. If they are not, or if only one of them is, change payer to <strong>SK IPP SELF-PAY CAD</strong>. Payment is required regardless.",
-        "If both parents are Canadian citizens or permanent residents, print Epic coversheet from Epic and provide to patient family.",
-        "Send family to Business Office for payment. Additional charges may be billed later."
+        "<strong>Guide #7 Non-OHIP/OOP:</strong>",
+        "1. Provide Epic Coversheet",
+        "2. Direct the family to Business Office for payment"
       ],
-      showBusinessOffice: true
-    },
-    oop_insured: {
-      primaryPayer: "HOME PROVINCE (e.g., ALBERTA, BRITISH COLUMBIA)",
-      paymentRequired: "No",
-      tip: "Thanks to interprovincial reciprocal agreements, standard hospital/physician services are billed directly to the home province/territory (e.g., ALBERTA, BRITISH COLUMBIA) without upfront payment.",
-      documents: ["Provincial / Territorial Health Card"],
-      forms: ["Declaration of Inpatient Hospital Insurance Coverage Form (if admitted)"],
-      nextSteps: [
-        "Review eligible document and input details into Epic.",
-        "Verify provincial card appears on Interprovincial Card list.",
-        "If admitted, patient/family must complete Declaration of Inpatient Hospital Insurance Coverage Form and send to patient.accounts@sickkids.ca."
-      ],
-      showBusinessOffice: false
+      contact: "<strong>Accounts Receivable (Ontario Self-Pay, OOP):</strong> Sarahlyn deVeyra, x406315, sarahlyn.deveyra@sickkids.ca"
     },
     oop_uninsured: {
-      primaryPayer: "SK OOP UNINSURED SELF-PAY",
-      paymentRequired: "Yes",
-      tip: "Reciprocal interprovincial billing cannot be processed without an active provincial/territorial health card.",
-      documents: [],
-      forms: [],
+      payer: "SK Out-of-Province (OOP) Self-Pay",
+      financialClass: "SK Out-of-Province (OOP) Self-Pay",
       nextSteps: [
-        "Send family to Business Office for payment. Additional charges may be billed later."
+        "<strong>Guide #7 Non-OHIP/OOP:</strong>",
+        "1. Provide Epic Coversheet",
+        "2. Direct the family to Business Office for payment"
       ],
-      showBusinessOffice: true
+      contact: "<strong>Accounts Receivable (Ontario Self-Pay, OOP):</strong> Sarahlyn deVeyra, x406315, sarahlyn.deveyra@sickkids.ca"
     },
-    intl_insurance: {
-      primaryPayer: "SK IPP INSURANCE CAD",
-      paymentRequired: "No (Check billing indicator)",
-      tip: "Managed through the International Patient Portfolio (IPP). Direct billing to commercial/travel insurance.",
-      documents: ["Proof of insurance (e.g., benefit card)"],
-      forms: ["Epic coversheet"],
+    intl_insured: {
+      payer: "SK International (IPP) Insured CAD",
+      financialClass: "SK International (IPP) Insured CAD",
       nextSteps: [
-        "Print Epic coversheet from Epic and provide to patient family.",
-        "Check billing indicator in Epic. Direct family to Business Office if payment is required.",
-        "Contact IPP with patient name and MRN."
+        "<strong>Guide #8 IPP Insured:</strong>",
+        "1. Provide Epic Coversheet",
+        "2. Provide Governing Law & Jurisdiction Form",
+        "3. Enter insurance info (Insurer, Policy Number, Member ID) into Epic",
+        "4. Direct the family to Business Office for payment/proof of coverage",
+        "5. Notify IPP with patient name, MRN, insurance info"
       ],
-      showBusinessOffice: true
+      contact: "<strong>International (IPP, UHIP):</strong> Kenneth Matanaj, x408917, international.patientprogram@sickkids.ca"
     },
     intl_selfpay: {
-      primaryPayer: "SK IPP SELF-PAY CAD",
-      paymentRequired: "Yes",
-      tip: "International non-resident patient paying out-of-pocket in Canadian Dollars.",
-      documents: [],
-      forms: ["Epic coversheet", "Financial Responsibility Letter"],
+      payer: "SK International (IPP) Self-Pay CAD",
+      financialClass: "SK International (IPP) Self-Pay CAD",
       nextSteps: [
-        "Contact IPP with patient name and MRN.",
-        "Send family to Business Office for payment. Additional charges may be billed later."
+        "<strong>Guide #9 IPP Self-Pay:</strong>",
+        "1. Provide Epic Coversheet",
+        "2. Provide Governing Law & Jurisdiction Form",
+        "3. Provide Financial Responsibility Letter",
+        "4. Direct the family to Business Office for payment",
+        "5. Notify IPP with patient name, MRN"
       ],
-      showBusinessOffice: true
+      contact: "<strong>International (IPP, UHIP):</strong> Kenneth Matanaj, x408917, international.patientprogram@sickkids.ca"
     }
   };
 
@@ -769,60 +740,74 @@
   // MULTIPLE CHOICE DECISION TREE
   // ==========================================
   const mcTreeData = {
-    startNode: "q_ohc",
+    startNode: "q_ohip",
     nodes: {
-      q_ohc: {
-        question: "1. Does the patient have an Ontario Health Card?",
+      q_ohip: {
+        question: "1. Does the patient have an Ontario health card (card present or card not present)?",
         options: [
-          { text: "Yes (Presented physical card)", nextNode: "res_ohcn_valid" },
-          { text: "Yes (Forgot health card at home)", nextNode: "res_ohcn_forgotten" },
-          { text: "No", nextNode: "q_residency" }
+          { text: "Yes, Card Present", nextNode: "q_ohip_present_code" },
+          { text: "Yes, Card Not Present (Forgotten)", nextNode: "q_ohip_prior_lookup" },
+          { text: "No", nextNode: "q_alt_coverage" }
         ]
       },
-      q_residency: {
-        question: "2. Where does the patient permanently reside?",
+      q_ohip_present_code: {
+        question: "Section OHIP (Card Present): Select SK OHIP - Ontario Health Insurance Plan and validate the health card in Epic. What is the validation code?",
         options: [
-          { text: "Ontario", nextNode: "q_ontario_status" },
-          { text: "Another Canadian Province or Territory", nextNode: "q_oop_card" },
-          { text: "Outside Canada (International/Visitor)", nextNode: "q_intl_insurance" }
+          { text: "Valid: 50–55", nextNode: "res_ohic_valid" },
+          { text: "Newborn: 15", nextNode: "res_ohic_newborn" },
+          { text: "Invalid: 65, 70, 75, 80, 83", nextNode: "res_ohic_invalid" },
+          { text: "Invalid: 05, 10, 20, 25", nextNode: "res_ohic_ipp_selfpay" }
         ]
       },
-      q_ontario_status: {
-        question: "3. What is the patient's coverage status in Ontario?",
+      q_ohip_prior_lookup: {
+        question: "Section OHIP (Card Not Present): Look up OHIP coverage from prior visits in Epic and validate the health card. What is the result?",
         options: [
-          { text: "Interim Federal Health Program (IFHP)", nextNode: "res_ifhp" },
-          { text: "University Health Insurance Plan (UHIP)", nextNode: "res_uhip" },
-          { text: "Private/Commercial Health Insurance", nextNode: "res_ontario_private" },
-          { text: "Uninsured child of Canadian Citizens or Permanent Residents", nextNode: "res_ontario_uninsured" },
-          { text: "None of the above (Uninsured/Self-Pay)", nextNode: "res_visitor" }
+          { text: "Prior OHIP coverage exists, Valid: 50–55", nextNode: "res_ohic_forgot_valid" },
+          { text: "Prior OHIP coverage exists, Newborn: 15", nextNode: "res_ohic_forgot_newborn" },
+          { text: "Prior OHIP coverage exists, Invalid: 65, 70, 75, 80, 83", nextNode: "res_ohic_forgot_invalid" },
+          { text: "Prior OHIP coverage exists, Invalid: 05, 10, 20, 25", nextNode: "res_ohic_ipp_selfpay" },
+          { text: "Prior OHIP coverage does not exist (N/A)", nextNode: "res_ohic_ipp_selfpay" }
         ]
       },
-      q_oop_card: {
-        question: "3. Does the patient have a valid health card from their home province/territory?",
+      q_alt_coverage: {
+        question: "2. Does the patient have alternative coverage (UHIP, IFHP, or health card from another Canadian province/territory)?",
         options: [
-          { text: "Yes (Holds active provincial card)", nextNode: "res_oop_insured" },
-          { text: "No (Does not hold active provincial card)", nextNode: "res_oop_uninsured" }
+          { text: "Yes, IFHP (Interim Federal Health Program)", nextNode: "res_ifhp" },
+          { text: "Yes, UHIP (University Health Insurance Plan)", nextNode: "res_uhip" },
+          { text: "Yes, Provincial/Territorial health card (outside Ontario)", nextNode: "res_oop" },
+          { text: "No", nextNode: "q_canadian_uninsured" }
         ]
       },
-      q_intl_insurance: {
-        question: "3. Does the international patient have valid private, commercial or travel insurance?",
+      q_canadian_uninsured: {
+        question: "3. Do both parents have PR/citizenship?",
         options: [
-          { text: "Yes", nextNode: "res_intl_insurance" },
-          { text: "No", nextNode: "res_intl_selfpay" }
+          { text: "Yes, Ontario Resident (Both parents have PR/citizenship)", nextNode: "res_ontario_uninsured" },
+          { text: "Yes, Out-of-Province Resident (Both parents have PR/citizenship)", nextNode: "res_oop_uninsured" },
+          { text: "No", nextNode: "q_international" }
+        ]
+      },
+      q_international: {
+        question: "Section International: Does the patient have private insurance?",
+        options: [
+          { text: "Private insurance", nextNode: "res_intl_insured" },
+          { text: "No private insurance", nextNode: "res_intl_selfpay" }
         ]
       },
 
       // OUTCOMES
-      res_ohcn_valid: SHARED_RESULTS.ohcn_valid,
-      res_ohcn_forgotten: SHARED_RESULTS.ohcn_forgotten,
+      res_ohic_valid: SHARED_RESULTS.ohic_valid,
+      res_ohic_newborn: SHARED_RESULTS.ohic_newborn,
+      res_ohic_invalid: SHARED_RESULTS.ohic_invalid,
+      res_ohic_ipp_selfpay: SHARED_RESULTS.ohic_ipp_selfpay,
+      res_ohic_forgot_valid: SHARED_RESULTS.ohic_forgot_valid,
+      res_ohic_forgot_newborn: SHARED_RESULTS.ohic_forgot_newborn,
+      res_ohic_forgot_invalid: SHARED_RESULTS.ohic_forgot_invalid,
       res_ifhp: SHARED_RESULTS.ifhp,
       res_uhip: SHARED_RESULTS.uhip,
-      res_ontario_private: SHARED_RESULTS.ontario_private,
-      res_visitor: SHARED_RESULTS.visitor,
+      res_oop: SHARED_RESULTS.oop,
       res_ontario_uninsured: SHARED_RESULTS.ontario_uninsured,
-      res_oop_insured: SHARED_RESULTS.oop_insured,
       res_oop_uninsured: SHARED_RESULTS.oop_uninsured,
-      res_intl_insurance: SHARED_RESULTS.intl_insurance,
+      res_intl_insured: SHARED_RESULTS.intl_insured,
       res_intl_selfpay: SHARED_RESULTS.intl_selfpay
     }
   };
@@ -857,6 +842,7 @@
   }
 })();
 </script>
+
 
 <p><a target="_blank" rel="noopener" href="https://www.ontario.ca/files/2024-10/moh-health-card-validation-reference-manual-en-2024-10-10.pdf">Health Card Validation Reference Manual</a></p>
 <h2 id="Payer-Definitions"><a href="#Payer-Definitions" class="headerlink" title="Payer Definitions"></a>Payer Definitions</h2><ul>
